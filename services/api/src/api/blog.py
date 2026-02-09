@@ -3,15 +3,20 @@ from typing import List
 
 import grpc
 
-from api.models import CreatePostRequest, PostResponse
+from api.models import CreatePostRequest, PostResponse, GrpcHealthResponse
 from contracts.generated.blog_pb2 import GetPostRequest, ListPostsRequest, Post, CreatePostRequest as GrpcCreatePostRequest
 from contracts.generated.blog_pb2_grpc import BlogServiceStub
+from grpc_health.v1 import health_pb2, health_pb2_grpc
 
 
 class BlogClient:
     def __init__(self, host: str = "127.0.0.1", port: int = 50051):
-        channel = grpc.insecure_channel(f"{host}:{port}")
-        self.client = BlogServiceStub(channel)
+        self._target = f"{host}:{port}"
+        self._channel = grpc.insecure_channel(self._target)
+        self.client = BlogServiceStub(self._channel)
+
+        # add gRPC Health Checking stub on the same channel
+        self._health = health_pb2_grpc.HealthStub(self._channel)
 
     def create_post(self, request: CreatePostRequest) -> PostResponse:
         grpc_request = GrpcCreatePostRequest(
@@ -33,6 +38,43 @@ class BlogClient:
         )
         posts = [self._post_to_response(post) for post in response.posts]
         return posts, response.total
+
+    def grpc_health(self, service: str = "blog.BlogService") -> GrpcHealthResponse:
+        try:
+            # Ask the gRPC Health service for the current status of service.
+            health = self._health.Check(health_pb2.HealthCheckRequest(service=service))
+
+            if health.status == health_pb2.HealthCheckResponse.SERVING:
+                return GrpcHealthResponse(
+                    grpc_up=True,
+                    service=service,
+                    status="SERVING",
+                    details=f"Listening on {self._target}"
+                )
+
+            return GrpcHealthResponse(
+                grpc_up=False,
+                service=service,
+                status="NOT_SERVING",
+                details=f"Health status is NOT_SERVING on {self._target}"
+            )
+
+        except grpc.RpcError as e:
+            # Transport-level failure handling
+            return GrpcHealthResponse(
+                grpc_up=False,
+                service=service,
+                status="UNAVAILABLE",
+                details=f"{e.code().name if hasattr(e, 'code') else 'UNAVAILABLE'}: {e.details() if hasattr(e, 'details') else str(e)}"
+            )
+        except Exception as e:
+            # Unexpected local error handling
+            return GrpcHealthResponse(
+                grpc_up=False,
+                service=service,
+                status="UNAVAILABLE",
+                details=str(e)
+            )
 
     def _post_to_response(self, post: Post) -> PostResponse:
         return PostResponse(
