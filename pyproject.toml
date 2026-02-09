@@ -9,6 +9,7 @@ license = "PROPRIETARY"
 
 [tool.poetry.dependencies]
 python = "^3.11"
+grpcio-health-checking = "^1.78.0"
 
 [tool.poetry.group.blog.dependencies]
 blog = { path = "services/blog", develop = true }
