@@ -9,7 +9,7 @@ from contracts.generated.blog_pb2_grpc import BlogServiceStub
 
 
 class BlogClient:
-    def __init__(self, host: str = "0.0.0.0", port: int = 50051):
+    def __init__(self, host: str = "127.0.0.1", port: int = 50051):
         channel = grpc.insecure_channel(f"{host}:{port}")
         self.client = BlogServiceStub(channel)
 
