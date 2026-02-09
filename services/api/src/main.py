@@ -3,7 +3,7 @@ from loguru import logger
 from fastapi import FastAPI, HTTPException
 from typing import List
 from api.blog import BlogClient
-from api.models import CreatePostRequest, PostResponse
+from api.models import CreatePostRequest, PostResponse, GrpcHealthResponse
 
 
 app = FastAPI(title="Blog API")
@@ -34,6 +34,13 @@ async def list_posts(page: int = 1, page_size: int = 10):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+@app.get("/health/grpc/{service_name}", response_model=GrpcHealthResponse)
+def grpc_health_check(service_name: str) -> GrpcHealthResponse:
+    logger.info(f"Checking health for service: {service_name}")
+    try:
+        return blog_client.grpc_health(service=service_name)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 if __name__ == "__main__":
     import uvicorn
