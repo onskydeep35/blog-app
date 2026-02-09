@@ -8,7 +8,7 @@ package-mode = false
 license = "PROPRIETARY"
 
 [tool.poetry.dependencies]
-python = "^3.12"
+python = "^3.11"
 
 [tool.poetry.group.blog.dependencies]
 blog = { path = "services/blog", develop = true }
